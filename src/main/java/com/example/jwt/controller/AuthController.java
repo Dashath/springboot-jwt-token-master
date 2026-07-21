@@ -6,6 +6,7 @@ import com.example.jwt.JwtUtil;
 import com.example.jwt.bean.AuthRequest;
 import com.example.jwt.service.RefreshTokenService;
 
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -31,7 +32,7 @@ public class AuthController {
     private JwtUtil jwtUtil;
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody AuthRequest request) {
+    public ResponseEntity<?> login(@Valid @RequestBody AuthRequest request) {
         // Authenticate — Spring Security will check the user details (in-memory or real)
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
@@ -49,7 +50,7 @@ public class AuthController {
     }
     
     @PostMapping("/loginrefresh")
-    public ResponseEntity<?> loginRefresh(@RequestBody AuthRequest request) {
+    public ResponseEntity<?> loginRefresh(@Valid @RequestBody AuthRequest request) {
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
         );
@@ -76,7 +77,7 @@ public class AuthController {
     public ResponseEntity<?> refresh(@RequestBody Map<String, String> body) {
         String refreshToken = body.get("refreshToken");
 
-        if (refreshToken == null || !jwtUtil.validateToken(refreshToken)) {
+        if (refreshToken == null || !jwtUtil.validateRefreshToken(refreshToken)) {
             return ResponseEntity.status(401).body("Invalid refresh token");
         }
 
