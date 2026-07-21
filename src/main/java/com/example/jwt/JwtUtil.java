@@ -21,20 +21,26 @@ public class JwtUtil {
     @Value("${jwt.expiration-ms}")
     private long jwtExpirationMs;
 
+    private static final String ACCESS_TOKEN_ISSUER = "jwt-demo";
+    private static final String REFRESH_TOKEN_ISSUER = "your-app";
+    private static final long REFRESH_TOKEN_EXPIRATION_MS = 7L * 24 * 60 * 60 * 1000; // 7 days
+
     private Algorithm algorithm() {
         return Algorithm.HMAC256(jwtSecret);
     }
 
-    // Generate token with subject (username) and optional custom claims
-    public String generateToken(String username, Map<String, Object> extraClaims) {
+    // Build a signed token with the shared claim boilerplate (subject, issued-at,
+    // expiry and issuer) plus any optional custom claims.
+    private String buildToken(String username, long expirationMs, String issuer,
+                              Map<String, Object> extraClaims) {
         Date now = new Date();
-        Date expiresAt = new Date(now.getTime() + jwtExpirationMs);
+        Date expiresAt = new Date(now.getTime() + expirationMs);
 
         com.auth0.jwt.JWTCreator.Builder builder = JWT.create()
             .withSubject(username)
             .withIssuedAt(now)
             .withExpiresAt(expiresAt)
-            .withIssuer("jwt-demo"); // optional
+            .withIssuer(issuer);
 
         if (extraClaims != null) {
             extraClaims.forEach((k, v) -> {
@@ -48,6 +54,11 @@ public class JwtUtil {
         }
 
         return builder.sign(algorithm());
+    }
+
+    // Generate token with subject (username) and optional custom claims
+    public String generateToken(String username, Map<String, Object> extraClaims) {
+        return buildToken(username, jwtExpirationMs, ACCESS_TOKEN_ISSUER, extraClaims);
     }
 
     // Extract username/subject
@@ -67,15 +78,7 @@ public class JwtUtil {
     }
     
     public String generateRefreshToken(String username) {
-        Date now = new Date();
-        Date expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000); // 7 days
-
-        return JWT.create()
-                .withSubject(username)
-                .withIssuedAt(now)
-                .withExpiresAt(expiresAt)
-                .withIssuer("your-app")
-                .sign(algorithm());
+        return buildToken(username, REFRESH_TOKEN_EXPIRATION_MS, REFRESH_TOKEN_ISSUER, null);
     }
 
 }

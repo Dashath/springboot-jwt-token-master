@@ -30,36 +30,36 @@ public class AuthController {
     @Autowired
     private JwtUtil jwtUtil;
 
-    @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody AuthRequest request) {
-        // Authenticate — Spring Security will check the user details (in-memory or real)
+    // Authenticate the credentials and return the resolved user principal.
+    private UserDetails authenticate(AuthRequest request) {
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
         );
+        return (UserDetails) authentication.getPrincipal();
+    }
 
-        UserDetails user = (UserDetails) authentication.getPrincipal();
-
-        // Optional: add roles as claim
-        Map<String, Object> claims = Map.of(
+    // Build the JWT claims that carry the user's roles.
+    private Map<String, Object> rolesClaim(UserDetails user) {
+        return Map.of(
                 "roles", user.getAuthorities().stream().map(a -> a.getAuthority()).collect(Collectors.toList())
         );
+    }
 
-        String token = jwtUtil.generateToken(user.getUsername(), claims);
+    @PostMapping("/login")
+    public ResponseEntity<?> login(@RequestBody AuthRequest request) {
+        // Authenticate — Spring Security will check the user details (in-memory or real)
+        UserDetails user = authenticate(request);
+
+        String token = jwtUtil.generateToken(user.getUsername(), rolesClaim(user));
         return ResponseEntity.ok(Map.of("token", token));
     }
     
     @PostMapping("/loginrefresh")
     public ResponseEntity<?> loginRefresh(@RequestBody AuthRequest request) {
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
-        );
-
-        UserDetails user = (UserDetails) authentication.getPrincipal();
+        UserDetails user = authenticate(request);
 
         // Create tokens
-        String accessToken = jwtUtil.generateToken(user.getUsername(), Map.of(
-                "roles", user.getAuthorities().stream().map(a -> a.getAuthority()).toList()
-        ));
+        String accessToken = jwtUtil.generateToken(user.getUsername(), rolesClaim(user));
 
         String refreshToken = jwtUtil.generateRefreshToken(user.getUsername());
 
